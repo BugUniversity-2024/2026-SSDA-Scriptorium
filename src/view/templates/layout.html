@@ -1,0 +1,42 @@
+{% from "macros.html" import icon %}
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ title }}{% endblock %} · Scriptorium</title>
+  <link rel="preload" href="/static/fonts/ibm-plex-sans.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/static/app.css">
+  <script src="/static/app.js" defer></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="appbar">
+    <a class="brand" href="/"><span class="brand-mark">{{ icon("logo") }}</span>Scriptorium</a>
+    <nav class="crumbs">{% block crumbs %}{% endblock %}</nav>
+    <div class="appbar-actions">{% block actions %}{% endblock %}</div>
+    {% if viewer %}
+    <div class="account">
+      <span class="avatar" aria-hidden="true">{{ viewer.initial }}</span>
+      <span class="account-name" title="Signed in as {{ viewer.username }}">{{ viewer.display_name }}</span>
+      <form method="post" action="/logout">
+        <button type="submit" class="bar-button icon-only" title="Sign out" aria-label="Sign out">{{ icon("log-out") }}</button>
+      </form>
+    </div>
+    {% endif %}
+  </header>
+  {% if error and not share_open %}<div class="flash flash-error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></div>{% endif %}
+  <main class="{% block main_class %}page{% endblock %}">
+    {% block content %}{% endblock %}
+  </main>
+  <dialog id="confirm-dialog" class="dialog dialog-small" aria-labelledby="confirm-title">
+    <form method="dialog">
+      <header class="dialog-head"><h2 id="confirm-title">Are you sure?</h2></header>
+      <div class="dialog-body"><p id="confirm-message"></p></div>
+      <footer class="dialog-foot">
+        <button value="cancel">Cancel</button>
+        <button value="confirm" class="danger-solid" id="confirm-accept">Delete</button>
+      </footer>
+    </form>
+  </dialog>
+</body>
+</html>

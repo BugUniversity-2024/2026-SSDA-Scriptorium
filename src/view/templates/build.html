@@ -1,0 +1,54 @@
+{% extends "layout.html" %}
+{% from "macros.html" import icon, status, diagnostic_list %}
+{% block crumbs %}<a href="/">Projects</a><span class="sep">/</span><a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="sep">/</span><span class="here">Build #{{ build.id }}</span>{% endblock %}
+{% block actions %}{% if has_pdf %}<a class="bar-button" href="/builds/{{ build.id }}/pdf?download=1">{{ icon("download") }}Download PDF</a>{% endif %}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Build #{{ build.id }} {{ status(build) }}</h1>
+    {% if build.summary %}<p class="sub">{{ build.summary }}</p>{% endif %}
+  </div>
+  <a class="back" href="/projects/{{ project.id }}">{{ icon("back") }}Back to editor</a>
+</div>
+{% if not build.finished %}
+<p class="progress" data-build-status-url="/builds/{{ build.id }}/status">{{ icon("loader") }}{{ build.status_label }}…</p>
+{% endif %}
+
+<dl class="facts panel">
+  <dt>Project</dt><dd><a href="/projects/{{ project.id }}">{{ project.name }}</a></dd>
+  <dt>Source</dt><dd><a href="/revisions/{{ revision_id }}">Revision {{ revision_number }}</a> <span class="muted">({{ revision_message }}{% if revision_author %}, by {{ revision_author }}{% endif %})</span></dd>
+  {% if build.requested_by %}<dt>Requested by</dt><dd>{{ build.requested_by }}</dd>{% endif %}
+  <dt>Main document</dt><dd><code>{{ main_file }}</code></dd>
+  <dt>Queued</dt><dd class="tabular">{{ build.queued }}</dd>
+  {% if started %}<dt>Started</dt><dd class="tabular">{{ started }}</dd>{% endif %}
+  {% if finished_at %}<dt>Finished</dt><dd class="tabular">{{ finished_at }}{% if build.duration %} <span class="muted">({{ build.duration }})</span>{% endif %}</dd>{% endif %}
+</dl>
+
+{% if diagnostics %}
+<h2 class="section-title">Errors and warnings</h2>
+{{ diagnostic_list(diagnostics, none) }}
+{% endif %}
+
+{% if artifacts %}
+<h2 class="section-title">Output files</h2>
+<div class="panel">
+<table class="table">
+  <thead><tr><th>File</th><th class="num">Size</th><th>SHA-256</th><th class="actions"></th></tr></thead>
+  <tbody>
+  {% for a in artifacts %}
+  <tr>
+    <td>{% if a.kind == "pdf" %}{{ icon("file") }} document.pdf{% else %}{{ icon("terminal") }} build.log{% endif %}</td>
+    <td class="num">{{ a.size }}</td>
+    <td><code class="hash">{{ a.sha256 }}</code></td>
+    <td class="actions"><a class="button small-button" href="/builds/{{ build.id }}/{% if a.kind == "pdf" %}pdf{% else %}log{% endif %}" target="_blank">{{ icon("external") }}Open</a></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+
+{% if has_pdf %}
+<div class="sheet"><iframe class="pdf pdf-large" title="PDF" src="/builds/{{ build.id }}/pdf#view=FitH"></iframe></div>
+{% endif %}
+{% endblock %}

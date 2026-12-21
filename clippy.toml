@@ -1,0 +1,43 @@
+# SeaORM / SeaORM migration entry points that must go through the pinned Forge
+# primitives (aster_forge_db transactions and locking, aster_forge_db_migration
+# run_product_migrations), plus the entity DDL builders: entities never create
+# tables, the schema comes only from src/model/migration.
+#
+# The block below is the aster-automation managed contract copied verbatim from
+# AsterForge 908b27638de31413e1eb0c2c1897810b914410c7 (the rev pinned in
+# Cargo.toml). Re-copy it when the pin moves; do not edit entries by hand.
+# Code that genuinely needs a raw entry point opts out with
+# `#[expect(clippy::disallowed_methods, reason = "...")]`.
+disallowed-methods = [
+  # BEGIN aster-automation managed block (sync with scripts/clippy-contract.mjs; do not edit)
+  { path = "sea_orm::TransactionTrait::begin", reason = "use aster_forge_db::transaction::{with_transaction, with_effects, begin}" },
+  { path = "sea_orm::TransactionTrait::begin_with_config", reason = "use aster_forge_db::transaction::{with_read_snapshot, begin_read_snapshot}" },
+  { path = "sea_orm::TransactionTrait::begin_with_options", reason = "use aster_forge_db::transaction::{with_transaction, with_read_snapshot}" },
+  { path = "sea_orm::TransactionTrait::transaction", reason = "use aster_forge_db::transaction::{with_transaction, with_effects}" },
+  { path = "sea_orm::TransactionTrait::transaction_with_config", reason = "use aster_forge_db::transaction::{with_transaction, with_read_snapshot}" },
+  { path = "sea_orm::TransactionSession::commit", reason = "use aster_forge_db::transaction::commit, which reports an unknown commit outcome" },
+  { path = "sea_orm::DatabaseTransaction::commit", reason = "use aster_forge_db::transaction::commit, which reports an unknown commit outcome" },
+  { path = "sea_orm::QuerySelect::lock_exclusive", reason = "use aster_forge_db::lock::LockingSelect, which adapts to SQLite" },
+  { path = "sea_orm::DbErr::sql_err", reason = "use aster_forge_db::database_error_kind" },
+  { path = "sea_orm_migration::MigratorTrait::up", reason = "use aster_forge_db_migration::run_product_migrations, which migrates under the cross-process lock and verifies the Forge migrations" },
+  { path = "sea_orm_migration::MigratorTrait::down", reason = "products migrate only through aster_forge_db_migration::run_product_migrations (cross-process lock, Forge migration check); a deliberate rollback needs #[expect] with a reason" },
+  { path = "sea_orm_migration::MigratorTrait::fresh", reason = "products migrate only through aster_forge_db_migration::run_product_migrations (cross-process lock, Forge migration check); a deliberate reset needs #[expect] with a reason" },
+  { path = "sea_orm_migration::MigratorTrait::refresh", reason = "products migrate only through aster_forge_db_migration::run_product_migrations (cross-process lock, Forge migration check); a deliberate reset needs #[expect] with a reason" },
+  { path = "sea_orm_migration::MigratorTrait::reset", reason = "products migrate only through aster_forge_db_migration::run_product_migrations (cross-process lock, Forge migration check); a deliberate reset needs #[expect] with a reason" },
+  { path = "sea_orm::Schema::create_table_from_entity", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "sea_orm::Schema::create_table_with_index_from_entity", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "sea_orm::Schema::create_index_from_entity", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "sea_orm::Schema::create_enum_from_entity", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "sea_orm::Schema::create_enum_from_active_enum", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "sea_orm::SchemaBuilder::register", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "sea_orm::SchemaBuilder::apply", reason = "entities never create tables: tables, indexes and types come only from migration entries (a Forge domain's migration set or the product's migrator), applied through aster_forge_db_migration::run_product_migrations, in tests too; a schema-equals-entity check (aster_forge_db_migration::test_support::assert_schema_equals_entities) needs #[expect] with a reason" },
+  { path = "chrono::Utc::now", reason = "use aster_forge_utils::time::Clock (inject it; SystemClock in production, ManualClock in tests)" },
+  { path = "chrono::Local::now", reason = "use aster_forge_utils::time::Clock (inject it; SystemClock in production, ManualClock in tests)" },
+  { path = "std::time::SystemTime::now", reason = "use aster_forge_utils::time::Clock (inject it; SystemClock in production, ManualClock in tests); for elapsed time use std::time::Instant" },
+  # END aster-automation managed block
+]
+
+# Tests may unwrap/expect/panic; production code may not (see [lints.clippy] in Cargo.toml).
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true

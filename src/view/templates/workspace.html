@@ -1,0 +1,251 @@
+{% extends "layout.html" %}
+{% from "macros.html" import icon, status, diagnostic_list %}
+{% block body_class %}workspace-body{% endblock %}
+{% block main_class %}workspace{% endblock %}
+{% block crumbs %}<a href="/">Projects</a><span class="sep">/</span><span class="here">{{ project.name }}</span>{% endblock %}
+{% block actions %}
+  <button type="button" class="bar-button" data-open-dialog="share-dialog"{% if share_open %} data-open-on-load{% endif %}>{{ icon("users") }}Share{% if members|length > 1 %}<span class="bar-count">{{ members|length }}</span>{% endif %}</button>
+  <a class="bar-button" href="/projects/{{ project.id }}/revisions">{{ icon("history") }}History</a>
+  {% if builds %}
+  <button type="button" class="bar-button" data-open-dialog="builds-dialog">{{ icon("clock") }}Build history</button>
+  {% endif %}
+  {% if current %}
+  <form id="build-form" method="post" action="/projects/{{ project.id }}/builds">
+    <input type="hidden" name="file" value="{{ current.id }}">
+    <button type="submit" class="primary build-button">{{ icon("play") }}Build</button>
+  </form>
+  {% endif %}
+{% endblock %}
+{% block content %}
+<aside class="pane files">
+  <div class="pane-head">
+    <span class="pane-title">Files</span>
+    <span class="spacer"></span>
+    <button type="button" class="ghost icon-button" data-open-dialog="new-file-dialog" title="New file" aria-label="New file">{{ icon("file-plus") }}</button>
+  </div>
+  <ul class="file-list" id="file-list" data-project-id="{{ project.id }}" aria-label="Project files">
+    {% for f in files %}
+    {% if f.dir and (loop.first or loop.previtem.dir != f.dir) %}
+    <li class="folder" data-folder="{{ f.dir }}" tabindex="0">{{ icon("folder") }}<span class="name">{{ f.dir }}</span></li>
+    {% endif %}
+    <li class="{% if f.selected %}selected{% endif %}{% if f.dir %} nested{% endif %}"
+        data-file-id="{{ f.id }}" data-path="{{ f.path }}" data-main="{% if f.is_main %}1{% endif %}" data-buildable="{% if f.buildable %}1{% endif %}">
+      <a href="/projects/{{ project.id }}?file={{ f.id }}" title="{{ f.path }}">{{ icon("file") }}<span class="name">{{ f.name }}</span>{% if f.is_main %}<span class="tag">main</span>{% endif %}</a>
+    </li>
+    {% endfor %}
+  </ul>
+
+  <div class="side-section">
+    <label for="main-file">Main document</label>
+    <form class="side-form" method="post" action="/projects/{{ project.id }}/main-file">
+      <select id="main-file" name="path" onchange="this.form.submit()">
+        {% for path in main_candidates %}<option value="{{ path }}" {% if path == project.main_file %}selected{% endif %}>{{ path }}</option>{% endfor %}
+      </select>
+    </form>
+  </div>
+
+  <div class="side-section">
+    <label for="snapshot">Save a snapshot</label>
+    <form class="side-form" method="post" action="/projects/{{ project.id }}/revisions">
+      <input id="snapshot" name="message" type="text" maxlength="200" placeholder="What changed?">
+      <button type="submit" title="Save snapshot" aria-label="Save snapshot">{{ icon("save") }}</button>
+    </form>
+  </div>
+
+  <p class="side-tip">Right-click a file to rename, delete or make it the main document.</p>
+
+  {% if is_owner %}
+  <form class="side-bottom" method="post" action="/projects/{{ project.id }}/delete"
+        data-confirm="Delete this project with all files, revisions and builds? Every member loses access.">
+    <button type="submit" class="ghost danger small-button">{{ icon("trash") }}Delete project</button>
+  </form>
+  {% else %}
+  <form class="side-bottom" method="post" action="/projects/{{ project.id }}/leave"
+        data-confirm="Leave this project? You need a new invitation to come back." data-confirm-label="Leave">
+    <button type="submit" class="ghost danger small-button">{{ icon("log-out") }}Leave project</button>
+  </form>
+  {% endif %}
+</aside>
+
+<section class="pane editor-pane">
+  {% if current %}
+  <div class="pane-head">
+    <span class="file-tab" title="{{ current.path }}">{{ icon("file") }}<span class="name">{% if current.dir %}<span class="dir">{{ current.dir }}</span>{% endif %}{{ current.name }}</span></span>
+    <span class="spacer"></span>
+    <span id="presence" class="presence" aria-label="People editing this file" hidden></span>
+    <span id="save-state" class="small muted" aria-live="polite">Connecting…</span>
+    {% if not current.is_main %}
+    <form method="post" action="/projects/{{ project.id }}/files/{{ current.id }}/delete" data-confirm="Delete {{ current.path }}?">
+      <button type="submit" class="ghost small-button" title="Delete this file">{{ icon("trash") }}</button>
+    </form>
+    {% endif %}
+  </div>
+  <div id="editor" class="editor-host" aria-label="{{ current.path }}"
+       data-live-base="/projects/{{ project.id }}/files" data-room="{{ current.id }}/live"
+       data-user-name="{{ viewer.display_name }}" data-user-color="{{ viewer.color }}"
+       data-mode="{{ current.mode }}"></div>
+  <noscript><p class="notice">The editor needs JavaScript.</p></noscript>
+  <div class="editor-foot">
+    <span id="cursor-pos">Ln 1, Col 1</span>
+    <span class="keys">Changes save automatically and appear for everyone in this file</span>
+    <span class="spacer"></span>
+    <span>{{ current.language }} · UTF-8</span>
+  </div>
+  <script type="module" src="/static/editor.js"></script>
+  {% else %}
+  <div class="empty">{{ icon("file") }}<strong>No file selected</strong><p>Choose a file from the list.</p></div>
+  {% endif %}
+</section>
+
+<section class="pane output-pane">
+  <div class="pane-head">
+    {% if latest %}
+    <span class="pane-title">Build #{{ latest.build.id }}</span>
+    {{ status(latest.build) }}
+    <span class="timing">rev {{ latest.revision_number }}{% if latest.build.duration %} · {{ latest.build.duration }}{% endif %}</span>
+    <span class="spacer"></span>
+    {% if latest.has_log %}<a class="icon-link" href="/builds/{{ latest.build.id }}/log" target="_blank">{{ icon("terminal") }}Raw log</a>{% endif %}
+    {% if preview %}<a class="icon-link" href="/builds/{{ preview.build.id }}/pdf?download=1">{{ icon("download") }}PDF</a>{% endif %}
+    <a class="icon-link" href="/builds/{{ latest.build.id }}">Details</a>
+    {% else %}
+    <span class="pane-title">PDF</span>
+    {% endif %}
+  </div>
+  <div class="output-body">
+    {% if latest and not latest.build.finished %}
+    <p class="progress" data-build-status-url="/builds/{{ latest.build.id }}/status">{{ icon("loader") }}{{ latest.build.status_label }}. You can keep editing; the preview refreshes when the build finishes.</p>
+    {% elif latest and latest.build.status == "failed" %}
+    <section class="logs">
+      <div class="logs-head">Logs and errors <span class="count">{{ latest.diagnostics|length }}</span><span class="spacer"></span></div>
+      {{ diagnostic_list(latest.diagnostics, project.id) }}
+    </section>
+    {% elif latest and latest.diagnostics %}
+    <details class="logs">
+      <summary class="logs-head">Logs and warnings <span class="count warn">{{ latest.diagnostics|length }}</span></summary>
+      {{ diagnostic_list(latest.diagnostics, project.id) }}
+    </details>
+    {% endif %}
+
+    {% if preview %}
+      {% if not preview_is_latest %}
+      <p class="notice">{{ icon("clock") }}Showing the last successful PDF (build #{{ preview.build.id }}, revision {{ preview.revision_number }}). It does not include later changes.</p>
+      {% endif %}
+      <div class="sheet-fill"><div class="sheet"><iframe class="pdf" title="PDF preview" src="/builds/{{ preview.build.id }}/pdf#view=FitH"></iframe></div></div>
+    {% elif not latest %}
+      <div class="desk-empty">{{ icon("play") }}<strong>No PDF yet</strong><p>Press Build to typeset the document. The first build takes a few seconds.</p></div>
+    {% endif %}
+  </div>
+</section>
+{% if builds %}
+<dialog id="builds-dialog" class="dialog dialog-wide" aria-labelledby="builds-title">
+  <header class="dialog-head"><h2 id="builds-title">Build history</h2></header>
+  <div class="dialog-body">
+    <p>The {{ builds|length }} most recent builds of this project, newest first.</p>
+    <ul class="build-list">
+      {% for b in builds %}
+      <li>
+        <a class="id" href="/builds/{{ b.id }}">#{{ b.id }}</a>
+        {{ status(b) }}
+        {% if preview and preview.build.id == b.id %}<span class="tag">in preview</span>{% endif %}
+        <span class="summary" title="{{ b.summary or '' }}">{{ b.summary or '' }}</span>
+        {% if b.requested_by %}<span class="muted by">{{ b.requested_by }}</span>{% endif %}
+        {% if b.duration %}<span class="muted timing">{{ b.duration }}</span>{% endif %}
+        <span class="when">{{ b.queued }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+  </div>
+  <footer class="dialog-foot">
+    <button type="button" data-close-dialog>Close</button>
+  </footer>
+</dialog>
+{% endif %}
+
+<dialog id="share-dialog" class="dialog dialog-wide" aria-labelledby="share-title">
+  <header class="dialog-head"><h2 id="share-title">Share {{ project.name }}</h2></header>
+  <div class="dialog-body">
+    {% if error and share_open %}<p class="form-error" role="alert">{{ icon("alert") }}<span>{{ error }}</span></p>{% endif %}
+    {% if is_owner %}
+    <form method="post" action="/projects/{{ project.id }}/invitations" class="invite-form">
+      <label for="invite-username">Invite by username</label>
+      <div class="invite-row">
+        <input id="invite-username" name="username" type="text" placeholder="username" autocomplete="off" autocapitalize="none" spellcheck="false" required>
+        <button type="submit" class="primary">{{ icon("user-plus") }}Invite</button>
+      </div>
+      <p class="field-hint">They see the invitation on their project list. Editors can edit, build, snapshot and restore.</p>
+    </form>
+    {% endif %}
+    <ul class="people">
+      {% for m in members %}
+      <li>
+        <span class="avatar" aria-hidden="true">{{ m.initial }}</span>
+        <span class="person"><strong>{{ m.display_name }}{% if m.is_viewer %} <span class="muted">(you)</span>{% endif %}</strong><span class="muted">@{{ m.username }}</span></span>
+        <span class="role">{{ m.role }}</span>
+        {% if is_owner and not m.is_owner %}
+        <form method="post" action="/projects/{{ project.id }}/members/{{ m.id }}/remove" data-confirm="Remove {{ m.display_name }} from this project?" data-confirm-label="Remove">
+          <button type="submit" class="ghost small-button danger">Remove</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+      {% for i in pending %}
+      <li class="pending">
+        <span class="avatar" aria-hidden="true">{{ i.initial }}</span>
+        <span class="person"><strong>{{ i.display_name }}</strong><span class="muted">@{{ i.username }}</span></span>
+        <span class="role muted">Invited</span>
+        {% if is_owner %}
+        <form method="post" action="/projects/{{ project.id }}/invitations/{{ i.id }}/revoke">
+          <button type="submit" class="ghost small-button">Withdraw</button>
+        </form>
+        {% endif %}
+      </li>
+      {% endfor %}
+    </ul>
+    {% if not is_owner %}<p class="field-hint">Only the owner can invite or remove people.</p>{% endif %}
+  </div>
+  <footer class="dialog-foot">
+    <button type="button" data-close-dialog>Close</button>
+  </footer>
+</dialog>
+
+<dialog id="new-file-dialog" class="dialog" aria-labelledby="new-file-title">
+  <form method="post" action="/projects/{{ project.id }}/files">
+    <header class="dialog-head"><h2 id="new-file-title">New file</h2></header>
+    <div class="dialog-body">
+      <label for="new-file-path">File name</label>
+      <input id="new-file-path" name="path" type="text" placeholder="sections/method.tex" autocomplete="off" required>
+      <p class="field-hint">Use <code>/</code> to place it in a folder. Allowed types: {{ allowed_types }}.</p>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" data-close-dialog>Cancel</button>
+      <button type="submit" class="primary">Create</button>
+    </footer>
+  </form>
+</dialog>
+
+<dialog id="rename-dialog" class="dialog" aria-labelledby="rename-title">
+  <form method="post" action="">
+    <header class="dialog-head"><h2 id="rename-title">Rename file</h2></header>
+    <div class="dialog-body">
+      <label for="rename-path">New name</label>
+      <input id="rename-path" name="path" type="text" autocomplete="off" required>
+      <p class="field-hint">Include the folder to move the file, for example <code>chapters/intro.tex</code>. Earlier revisions keep the old name.</p>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" data-close-dialog>Cancel</button>
+      <button type="submit" class="primary">Rename</button>
+    </footer>
+  </form>
+</dialog>
+
+<div id="file-menu" class="context-menu" role="menu" aria-label="File actions" hidden>
+  <button type="button" role="menuitem" data-action="open">{{ icon("file") }}Open</button>
+  <button type="button" role="menuitem" data-action="rename">{{ icon("pencil") }}Rename…</button>
+  <button type="button" role="menuitem" data-action="main">{{ icon("star") }}Set as main document</button>
+  <button type="button" role="menuitem" data-action="new-here">{{ icon("file-plus") }}New file here…</button>
+  <div class="menu-sep" data-sep role="separator"></div>
+  <button type="button" role="menuitem" data-action="delete" class="menu-danger">{{ icon("trash") }}Delete…</button>
+  <p class="menu-note" data-note></p>
+</div>
+<form id="file-action-form" method="post" action="" hidden><input type="hidden" name="path" value=""></form>
+{% endblock %}

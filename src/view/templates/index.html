@@ -1,0 +1,74 @@
+{% extends "layout.html" %}
+{% from "macros.html" import icon, status %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>All projects</h1>
+    <p class="sub">Multi-file LaTeX projects. Builds run in the background and keep every revision.</p>
+  </div>
+  <button type="button" class="primary" data-open-dialog="new-project-dialog">{{ icon("plus") }}New project</button>
+</div>
+
+{% if invitations %}
+<section class="panel invitations" aria-labelledby="invitations-title">
+  <h2 id="invitations-title" class="panel-title">{{ icon("mail") }}Invitations <span class="count">{{ invitations|length }}</span></h2>
+  <ul class="invitation-list">
+    {% for i in invitations %}
+    <li>
+      <div class="invitation-text"><strong>{{ i.inviter }}</strong> <span class="muted">@{{ i.inviter_username }}</span> invited you to edit <strong>{{ i.project }}</strong></div>
+      <span class="muted tabular when">{{ i.created }}</span>
+      <span class="action-row">
+        <form method="post" action="/invitations/{{ i.id }}/decline"><button type="submit" class="small-button">Decline</button></form>
+        <form method="post" action="/invitations/{{ i.id }}/accept"><button type="submit" class="small-button primary">Accept</button></form>
+      </span>
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
+
+<div class="panel">
+{% if projects %}
+<table class="table">
+  <thead><tr><th>Title</th><th>Owner</th><th>Main document</th><th class="num">Files</th><th>Last build</th><th>Last modified</th><th class="actions">Actions</th></tr></thead>
+  <tbody>
+  {% for p in projects %}
+    <tr>
+      <td><a class="project-name" href="/projects/{{ p.id }}">{{ icon("file") }}{{ p.name }}</a>{% if p.member_count > 1 %} <span class="tag" title="{{ p.member_count }} members">{{ icon("users") }}{{ p.member_count }}</span>{% endif %}</td>
+      <td>{% if p.is_owner %}<span class="muted">You</span>{% else %}{{ p.owner }}{% endif %}</td>
+      <td><code>{{ p.main_file }}</code></td>
+      <td class="num">{{ p.file_count }}</td>
+      <td>{% if p.last_build %}<a href="/builds/{{ p.last_build.id }}">{{ status(p.last_build) }}</a>{% else %}<span class="muted">Not built</span>{% endif %}</td>
+      <td class="muted tabular">{{ p.updated }}</td>
+      <td class="actions"><span class="action-row">
+        {% if p.last_build and p.last_build.status == "succeeded" %}<a class="button small-button" href="/builds/{{ p.last_build.id }}/pdf?download=1" title="Download the latest PDF">{{ icon("download") }}PDF</a>{% endif %}
+        <a class="button small-button" href="/projects/{{ p.id }}">Open</a>
+      </span></td>
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<div class="empty">
+  {{ icon("file") }}
+  <strong>No projects yet</strong>
+  <p>Create a project to get a starter document with two files, or ask a collaborator to invite <span class="handle">@{{ viewer.username }}</span>.</p>
+  <button type="button" class="primary" data-open-dialog="new-project-dialog">{{ icon("plus") }}New project</button>
+</div>
+{% endif %}
+</div>
+<dialog id="new-project-dialog" class="dialog" aria-labelledby="new-project-title">
+  <form method="post" action="/projects">
+    <header class="dialog-head"><h2 id="new-project-title">New project</h2></header>
+    <div class="dialog-body">
+      <label for="name">Project name</label>
+      <input id="name" name="name" type="text" maxlength="120" placeholder="e.g. Week 10 report" autocomplete="off" required>
+      <p class="field-hint">Starts with <code>main.tex</code> and <code>sections/introduction.tex</code>, saved as revision 1.</p>
+    </div>
+    <footer class="dialog-foot">
+      <button type="button" data-close-dialog>Cancel</button>
+      <button type="submit" class="primary">Create project</button>
+    </footer>
+  </form>
+</dialog>
+{% endblock %}

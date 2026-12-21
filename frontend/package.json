@@ -1,0 +1,23 @@
+{
+  "name": "scriptorium-editor",
+  "private": true,
+  "description": "The browser editor of Scriptorium: CodeMirror 6 bound to the server's live room through Yjs. Built into ../src/view/static/editor.js, which is committed, so building the server never needs Node.",
+  "type": "module",
+  "scripts": {
+    "build": "node --conditions=browser build.mjs"
+  },
+  "dependencies": {
+    "@codemirror/commands": "6.11.2",
+    "@codemirror/language": "6.13.1",
+    "@codemirror/legacy-modes": "6.5.5",
+    "@codemirror/state": "6.7.6",
+    "@codemirror/view": "6.44.2",
+    "codemirror": "6.0.2",
+    "y-codemirror.next": "0.3.6",
+    "y-websocket": "3.1.0",
+    "yjs": "13.6.33"
+  },
+  "devDependencies": {
+    "esbuild": "0.28.2"
+  }
+}

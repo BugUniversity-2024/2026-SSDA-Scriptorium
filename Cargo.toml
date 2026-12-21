@@ -1,0 +1,85 @@
+[package]
+name = "scriptorium"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95.0"
+description = "Scriptorium: a collaborative workspace for writing and typesetting LaTeX documents (MVC monolith)"
+license = "MIT"
+publish = false
+
+# Database backends are selected at build time; the URL in config.toml picks one at run time.
+# SQLite is the default and needs no TLS. `tls` compiles the database TLS backend (rustls with
+# aws-lc-rs, the one Forge recommends); `mysql` needs it, because MySQL 8's default
+# caching_sha2_password authentication sends the password only over TLS or RSA, and the RSA path
+# (sqlx `mysql-rsa`) pulls in a crate with an open advisory.
+[features]
+default = ["sqlite"]
+tls = ["aster_forge_db/rustls-aws-lc-rs"]
+sqlite = ["aster_forge_db/sqlite", "aster_forge_db_migration/sqlite", "sea-orm/sqlx-sqlite", "sea-orm-migration/sqlx-sqlite"]
+postgres = ["aster_forge_db/postgres", "aster_forge_db_migration/postgres", "sea-orm/sqlx-postgres", "sea-orm-migration/sqlx-postgres"]
+mysql = ["tls", "aster_forge_db/mysql", "aster_forge_db_migration/mysql", "sea-orm/sqlx-mysql", "sea-orm-migration/sqlx-mysql"]
+
+# Shared infrastructure is pinned to one exact upstream commit. Bump all of these together.
+[dependencies]
+aster_forge_db = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a", default-features = false }
+aster_forge_db_migration = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a", default-features = false }
+# config.toml sections: [database] is aster_forge_db's input, [logging] aster_forge_logging's.
+aster_forge_config = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a", features = ["db", "logging"] }
+# Argon2id password hashing on a bounded worker pool; no JWT.
+aster_forge_auth = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a", default-features = false, features = ["password"] }
+aster_forge_runtime = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a", features = ["db"] }
+aster_forge_utils = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a" }
+aster_forge_process = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a" }
+aster_forge_logging = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a" }
+aster_forge_panic = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a" }
+
+actix-web = "4.20.0"
+async-trait = "0.1"
+chrono = { version = "0.4.45", default-features = false, features = ["clock", "serde"] }
+minijinja = { version = "2.19", features = ["loader"] }
+# Drivers come from the backend features above; tokio runtime without TLS.
+sea-orm = { version = "2.0.4", default-features = false, features = ["runtime-tokio", "macros", "with-chrono"] }
+sea-orm-migration = { version = "2.0.4", default-features = false, features = ["runtime-tokio"] }
+# config.toml plus SCRIPTORIUM__SECTION__KEY environment overrides, as in AsterDrive.
+config = { version = "0.15", default-features = false, features = ["toml"] }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"
+sha2 = "0.11"
+tempfile = "3.27"
+thiserror = "2"
+tokio = { version = "1", features = ["fs", "macros", "rt-multi-thread", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["rt"] }
+tracing = "0.1.44"
+# Real-time co-editing: the Yjs CRDT (Rust port) behind a WebSocket per open file.
+yrs = { version = "0.28", features = ["sync"] }
+actix-ws = "0.4"
+
+[dev-dependencies]
+# ManualClock for tests that control time.
+aster_forge_utils = { git = "https://github.com/AsterCommunity/AsterForge", rev = "aaad9aa179214591f90f36a4db3c8be84abe675a", features = ["test-support"] }
+actix-http = "3"
+actix-rt = "2"
+actix-test = "0.1"
+awc = "3"
+futures-util = "0.3"
+
+[profile.dev]
+opt-level = 0
+debug = 1
+
+[profile.dev.package."*"]
+opt-level = 1
+debug = false
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[lints.clippy]
+# Keep lint suppressions explicit; `expect` reports stale justifications.
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+unwrap_used = "deny"
+expect_used = "deny"
+panic = "deny"
+todo = "deny"
+unimplemented = "deny"

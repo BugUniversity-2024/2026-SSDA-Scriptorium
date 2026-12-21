@@ -1,0 +1,36 @@
+# Scriptorium configuration.
+#
+# On first start Scriptorium writes this file as config.toml in the working directory
+# (or at the path in SCRIPTORIUM_CONFIG). Any key can be overridden with an environment
+# variable named SCRIPTORIUM__<SECTION>__<KEY>, for example:
+#   SCRIPTORIUM__SERVER__PORT=9000
+#   SCRIPTORIUM__DATABASE__URL=postgres://scriptorium:secret@localhost:5432/scriptorium
+# Relative paths are resolved against the directory that holds this file.
+
+[server]
+host = "127.0.0.1"   # use a LAN address to collaborate across machines (plain HTTP: trusted networks only)
+port = 8080
+
+[storage]
+data_dir = "data"    # build artifacts, and the SQLite file when [database] url is not set
+
+[database]
+# Leave url unset for SQLite at <data_dir>/scriptorium.db. PostgreSQL and MySQL need a build
+# with the matching feature: cargo build --release --features postgres (or mysql).
+# url = "postgres://scriptorium:secret@localhost:5432/scriptorium"
+# url = "mysql://scriptorium:secret@localhost:3306/scriptorium"
+# Credentials with special characters can be given raw, without percent-encoding:
+# url = { base_url = "postgres://localhost:5432/scriptorium", username = "scriptorium", password = "RAW_PASSWORD" }
+pool_size = 10
+retry_count = 3
+
+[compiler]
+tectonic = ""        # path to the tectonic binary; empty = look it up in PATH
+timeout_secs = 120   # time limit of one build, 1 to 3600
+only_cached = false  # true = never download TeX resources (offline demo with a warm cache)
+
+[auth]
+password_hash_max_concurrency = 2   # Argon2id jobs running at once; each uses 64 MiB of memory
+
+[logging]
+level = "info"       # off | error | warn | info | debug | trace

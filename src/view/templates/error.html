@@ -1,0 +1,9 @@
+{% extends "layout.html" %}
+{% block content %}
+<section class="error-page">
+  <p class="code">Error {{ status }}</p>
+  <h1>{{ title }}</h1>
+  <p>{{ message }}</p>
+  <p><a href="/">Back to all projects</a></p>
+</section>
+{% endblock %}

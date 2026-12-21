@@ -1,0 +1,6 @@
+/target
+/data
+.DS_Store
+/.impeccable/hook.cache.json
+# local configuration (may hold database credentials); the template is config.example.toml
+/config.toml

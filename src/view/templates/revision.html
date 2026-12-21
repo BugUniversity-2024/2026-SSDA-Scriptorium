@@ -1,0 +1,23 @@
+{% extends "layout.html" %}
+{% from "macros.html" import icon %}
+{% block crumbs %}<a href="/">Projects</a><span class="sep">/</span><a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="sep">/</span><a href="/projects/{{ project.id }}/revisions">History</a><span class="sep">/</span><span class="here">Revision {{ number }}</span>{% endblock %}
+{% block actions %}
+<form method="post" action="/projects/{{ project.id }}/revisions/{{ id }}/restore" data-confirm="Restore the working copy to revision {{ number }}?">
+  <button type="submit" class="primary small-button">{{ icon("restore") }}Restore this revision</button>
+</form>
+{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Revision {{ number }}</h1>
+    <p class="sub">{{ message }}{% if author %} · {{ author }}{% endif %} · <span class="tabular">{{ created }}</span></p>
+  </div>
+  <a class="back" href="/projects/{{ project.id }}/revisions">{{ icon("back") }}Back to history</a>
+</div>
+{% for f in files %}
+<section class="frozen-file panel">
+  <div class="file-head">{{ icon("file") }}{{ f.path }}<span class="spacer"></span><span class="hash" title="SHA-256">{{ f.sha256[:12] }}</span></div>
+  <pre>{{ f.content }}</pre>
+</section>
+{% endfor %}
+{% endblock %}

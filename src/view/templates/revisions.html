@@ -1,0 +1,35 @@
+{% extends "layout.html" %}
+{% from "macros.html" import icon %}
+{% block crumbs %}<a href="/">Projects</a><span class="sep">/</span><a href="/projects/{{ project.id }}">{{ project.name }}</a><span class="sep">/</span><span class="here">History</span>{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>History</h1>
+    <p class="sub">Each revision is a frozen copy of every file. Restoring adds a new revision; nothing is overwritten.</p>
+  </div>
+  <a class="back" href="/projects/{{ project.id }}">{{ icon("back") }}Back to editor</a>
+</div>
+<div class="panel">
+<table class="table">
+  <thead><tr><th class="num">Revision</th><th>Message</th><th>Author</th><th class="num">Files</th><th>Created</th><th class="actions">Actions</th></tr></thead>
+  <tbody>
+  {% for r in revisions %}
+  <tr>
+    <td class="num"><a href="/revisions/{{ r.id }}">{{ r.number }}</a></td>
+    <td>{{ r.message }}{% if r.latest %} <span class="tag">current</span>{% endif %}</td>
+    <td>{% if r.author %}{{ r.author }}{% else %}<span class="muted">Unknown</span>{% endif %}</td>
+    <td class="num">{{ r.file_count }}</td>
+    <td class="muted tabular">{{ r.created }}</td>
+    <td class="actions"><span class="action-row">
+      <a class="button small-button" href="/revisions/{{ r.id }}">View</a>
+      {% if not r.latest %}
+      <form method="post" action="/projects/{{ project.id }}/revisions/{{ r.id }}/restore" data-confirm="Restore the working copy to revision {{ r.number }}?">
+        <button type="submit" class="small-button">{{ icon("restore") }}Restore</button>
+      </form>{% endif %}
+    </span></td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endblock %}

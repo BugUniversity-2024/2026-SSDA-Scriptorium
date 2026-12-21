@@ -1,0 +1,71 @@
+# cargo-deny: dependency audit (licenses + bans + advisories + sources).
+# Baseline taken from AsterForge aaad9aa179214591f90f36a4db3c8be84abe675a, trimmed to
+# the advisories this dependency graph actually hits. Run: `cargo deny check`.
+
+[graph]
+# Audit every optional backend and the TLS feature, not only the default SQLite build.
+all-features = true
+no-default-features = false
+
+[output]
+feature-depth = 1
+
+[advisories]
+# Only upstream exceptions that the current Cargo.lock really contains. They are
+# residual risk without a compatible fix, not fixed vulnerabilities. Remove each
+# entry as soon as upstream releases a fix and refresh Cargo.lock.
+ignore = [
+    # h2 0.3.x unbounded empty DATA frames (RUSTSEC-2026-0258).
+    # actix-http 3.x still depends on h2 ^0.3; h2 0.4 does not satisfy that bound.
+    # Scriptorium binds to 127.0.0.1 by default and serves HTTP/1.1 only (no TLS, so
+    # no ALPN h2 negotiation). Remove once actix-http moves to h2 >= 0.4.16.
+    "RUSTSEC-2026-0258",
+
+    # cookie 0.16.x PrivateJar nonce reuse after fork (RUSTSEC-2026-0594).
+    # Scriptorium never uses PrivateJar or any cookie jar, and the single-process
+    # Actix runtime does not fork. actix-web 4.x requires cookie ^0.16.
+    "RUSTSEC-2026-0594",
+
+    # chrono unmaintained (RUSTSEC-2026-0543).
+    # SeaORM and the Forge time APIs still use chrono. Accepts the maintenance
+    # notice only, not any other chrono security advisory.
+    "RUSTSEC-2026-0543",
+]
+
+[licenses]
+allow = [
+    "MIT",
+    "Apache-2.0",
+    "ISC",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "Unicode-3.0",
+    "Unlicense",
+    "Zlib",
+    "BSL-1.0",
+    "0BSD",
+]
+confidence-threshold = 0.8
+# Strong copyleft (GPL) is not allowed.
+exceptions = [
+    # Mozilla CA certificate data only, no code; present with the `tls` feature.
+    { allow = ["CDLA-Permissive-2.0"], crate = "webpki-roots" },
+    # Referenced by getrandom only on UEFI targets, never compiled for this app.
+    { allow = ["LGPL-2.1-or-later"], crate = "r-efi" },
+]
+
+[licenses.private]
+ignore = true
+
+[bans]
+multiple-versions = "warn"
+wildcards = "allow"
+
+[sources]
+unknown-registry = "warn"
+unknown-git = "deny"
+allow-registry = ["https://github.com/rust-lang/crates.io-index"]
+allow-git = []
+
+[sources.allow-org]
+github = ["AsterCommunity"]
